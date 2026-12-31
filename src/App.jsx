@@ -7,6 +7,7 @@ import DailyTasks from './components/tasks/DailyTasks';
 import WeeklyTasks from './components/tasks/WeeklyTasks';
 import SummariesPage from './components/summaries/SummariesPage';
 import CategoryManager from './components/categories/CategoryManager';
+import DbConnectionStatus from './components/common/DbConnectionStatus';
 import { INITIAL_STATE } from './data/defaultData';
 import { supabase } from './services/supabaseClient';
 import { loadLocalState, saveLocalState, syncToSupabase } from './services/storageService';
@@ -17,6 +18,7 @@ export default function App() {
   const [tab, setTab] = useState('vision');
   const [user, setUser] = useState(null);
   const [authError, setAuthError] = useState('');
+  const [dbStatus, setDbStatus] = useState('checking');
   const [state, setState] = useState(() => loadLocalState(INITIAL_STATE));
 
   useEffect(() => {
@@ -32,6 +34,38 @@ export default function App() {
     fetchCategories(supabase, user.id).then((cats) => {
       if (cats?.length) setState((s) => ({ ...s, categories: cats }));
     }).catch(() => {});
+  }, [user]);
+
+  useEffect(() => {
+    if (!supabase || !user) return;
+
+    let active = true;
+    const checkConnection = async () => {
+      if (!navigator.onLine) {
+        if (active) setDbStatus('disconnected');
+        return;
+      }
+
+      if (active) setDbStatus('checking');
+      try {
+        const { error } = await supabase.from('tasks').select('id').eq('user_id', user.id).limit(1);
+        if (active) setDbStatus(error || !navigator.onLine ? 'disconnected' : 'connected');
+      } catch {
+        if (active) setDbStatus('disconnected');
+      }
+    };
+
+    checkConnection();
+    const intervalId = window.setInterval(checkConnection, 30000);
+    window.addEventListener('online', checkConnection);
+    window.addEventListener('offline', checkConnection);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('online', checkConnection);
+      window.removeEventListener('offline', checkConnection);
+    };
   }, [user]);
 
   useEffect(() => {
@@ -93,13 +127,21 @@ export default function App() {
   };
 
   if (supabase && !user) {
-    return <div dir="rtl" className="min-h-screen bg-[#FAF8F6] p-4"><AuthGate onSignIn={signIn} error={authError} /></div>;
+    return (
+      <div dir="rtl" className="min-h-screen bg-[#FAF8F6] p-4">
+        <DbConnectionStatus status="signedOut" />
+        <AuthGate onSignIn={signIn} error={authError} />
+      </div>
+    );
   }
+
+  const visibleDbStatus = !supabase ? 'unconfigured' : dbStatus;
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#FAF8F6] text-slate-800 flex">
       <SidebarNav active={tab} onChange={setTab} onSignOut={supabase ? signOut : null} />
       <main className="flex-1 max-w-5xl mx-auto p-4 pb-24 md:pb-8">
+        <DbConnectionStatus status={visibleDbStatus} />
         {tab === 'vision' && <VisionBoard cards={state.visionCards} categories={state.categories} onAdd={(card) => handleStateChange((s) => ({ ...s, visionCards: [card, ...s.visionCards] }))} onDelete={(id) => handleStateChange((s) => ({ ...s, visionCards: s.visionCards.filter((c) => c.id !== id) }))} />}
         {tab === 'daily' && <DailyTasks tasks={state.dailyTasks} categories={state.categories} onAdd={(task) => addTask('daily', task)} onToggle={(id) => toggleTask('daily', id)} onDelete={(id) => deleteTask('daily', id)} />}
         {tab === 'weekly' && <WeeklyTasks tasks={state.weeklyTasks} categories={state.categories} onAdd={(task) => addTask('weekly', task)} onToggle={(id) => toggleTask('weekly', id)} onDelete={(id) => deleteTask('weekly', id)} />}
