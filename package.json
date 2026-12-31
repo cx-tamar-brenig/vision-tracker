@@ -24,6 +24,7 @@
     "vite": "^8.4.6"
   },
   "optionalDependencies": {
-    "@rolldown/binding-linux-x64-gnu": "^1.6.0"
+    "@rolldown/binding-linux-x64-gnu": "^1.6.0",
+    "lightningcss-linux-x64-gnu": "^1.33.0"
   }
 }
