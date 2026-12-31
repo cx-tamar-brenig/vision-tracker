@@ -31,7 +31,7 @@ export default function DailyTasks({ tasks, categories, onAdd, onToggle, onDelet
         </select>
         <button className="px-4 py-2 rounded-xl bg-emerald-100 text-emerald-900 text-sm font-medium">הוספה</button>
       </form>
-      <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {visible.map((task) => {
           const catId = task.category_id || task.categoryId;
           return <TaskItem key={task.id} task={task} category={categories.find((c) => c.id === catId)} onToggle={onToggle} onDelete={onDelete} />;
